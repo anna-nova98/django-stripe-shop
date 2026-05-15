@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buy {{ item.name }}</title>
+    <script src="https://js.stripe.com/v3/"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .item-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .item-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .item-price {
+            font-size: 20px;
+            color: #2ecc71;
+            margin: 10px 0;
+        }
+        .item-description {
+            color: #666;
+            margin-bottom: 20px;
+        }
+        .buy-button {
+            background-color: #6772e5;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .buy-button:hover {
+            background-color: #5469d4;
+        }
+        .buy-button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .currency-badge {
+            display: inline-block;
+            background-color: #f0f0f0;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 10px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+    <div class="item-card">
+        <div class="item-name">
+            {{ item.name }}
+            <span class="currency-badge">{{ item.currency|upper }}</span>
+        </div>
+        <div class="item-price">${{ item.price }}</div>
+        <div class="item-description">{{ item.description }}</div>
+        
+        <button id="buy-button" class="buy-button">Buy Now</button>
+    </div>
+
+    <script type="text/javascript">
+        var stripe = Stripe('{{ stripe_publishable_key }}');
+        var buyButton = document.getElementById('buy-button');
+        
+        buyButton.addEventListener('click', function() {
+            // Disable button to prevent multiple clicks
+            buyButton.disabled = true;
+            buyButton.textContent = 'Processing...';
+            
+            // Create a new Checkout Session using the server-side endpoint
+            fetch('/buy/{{ item.id }}', {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(session) {
+                if (session.error) {
+                    alert('Error: ' + session.error);
+                    buyButton.disabled = false;
+                    buyButton.textContent = 'Buy Now';
+                    return;
+                }
+                // Redirect to Stripe Session Checkout
+                return stripe.redirectToCheckout({ sessionId: session.session_id });
+            })
+            .then(function(result) {
+                if (result.error) {
+                    alert(result.error.message);
+                    buyButton.disabled = false;
+                    buyButton.textContent = 'Buy Now';
+                }
+            })
+            .catch(function(error) {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+                buyButton.disabled = false;
+                buyButton.textContent = 'Buy Now';
+            });
+        });
+    </script>
+</body>
+</html>
